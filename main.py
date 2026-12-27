@@ -8,13 +8,13 @@
 import importlib
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from astrbot.api import logger
 from astrbot.api.star import Context, Star
 from astrbot.core import astrbot_config
 from astrbot.core.config.default import CONFIG_METADATA_2
 from astrbot.core.utils.astrbot_path import get_astrbot_temp_path
-from astrbot.core.utils.datetime_utils import generate_timestamp_id
 
 from .provider.constants import (
     BAILIAN_ASR_DEFAULT_CONFIG,
@@ -174,12 +174,12 @@ class DashScopeBailianASRPlugin(Star):
             if not data:
                 return error_response("音频文件为空。")
             suffix = Path(audio_file.filename or "").suffix or ".wav"
-            audio_path = (
-                Path(get_astrbot_temp_path())
-                / f"bailian_asr_{generate_timestamp_id()}{suffix}"
-            )
-            audio_path.write_bytes(data)
-            text = await provider.get_text(str(audio_path))
+            with TemporaryDirectory(
+                prefix="bailian_asr_", dir=get_astrbot_temp_path()
+            ) as temp_dir:
+                audio_path = Path(temp_dir) / f"audio{suffix}"
+                audio_path.write_bytes(data)
+                text = await provider.get_text(str(audio_path))
             if not text:
                 return error_response("未能识别到任何文字。")
             return json_response({"status": "ok", "data": {"text": text}})
